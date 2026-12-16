@@ -3,7 +3,7 @@
 
 规则:
 1. 仅使用直接匹配项+可强调关联项
-2. 自我评价包含：胜任理由+能力对应+待提升方向
+2. 自我评价保留档案原有的技能等级和可追溯经历
 3. 模块顺序按岗位优先级动态排列
 4. 润色规则：专业化、结果导向、不新增事实
 """
@@ -44,18 +44,11 @@ class ResumeWriter:
 
     def _write_job_intention(self, profile: Dict, matching_result: Dict) -> Dict:
         """写求职意向"""
-        # 从匹配结果推断
-        direct_matches = matching_result.get("direct_matches", [])
-        # 简单推断
-        if direct_matches:
-            return {
-                "target": profile.get("basic_info", {}).get("target_direction", ""),
-                "city": profile.get("basic_info", {}).get("target_city", ""),
-                "status": "随时到岗",
-            }
+        basic = profile.get("basic_info", {})
         return {
-            "target": profile.get("basic_info", {}).get("target_direction", ""),
-            "city": profile.get("basic_info", {}).get("target_city", ""),
+            "target": basic.get("target_direction", ""),
+            "city": basic.get("target_city", ""),
+            "status": basic.get("availability", ""),
         }
 
     def _write_education(self, profile: Dict) -> List[Dict]:
@@ -75,40 +68,19 @@ class ResumeWriter:
         return result
 
     def _write_self_evaluation(self, profile: Dict, matching_result: Dict) -> str:
-        """写自我评价（三段式：胜任理由+能力对应+待提升方向）"""
+        """只引用档案中的事实，把岗位要求和预计学习周期留在辅导报告。"""
         parts = []
-
-        # (a) 基于真实匹配点说明胜任理由
-        direct_matches = matching_result.get("direct_matches", [])
-        strong_matches = [m for m in direct_matches if m.get("strength") == "强"]
-
-        if strong_matches:
-            parts.append(f"具备{len(strong_matches)}项与岗位要求直接匹配的核心能力，包括{'、'.join(m['requirement'][:20] for m in strong_matches[:3])}。")
-
-        # 补充具体经历
-        internships = profile.get("internships_jobs", [])
-        for job in internships:
+        for job in profile.get("internships_jobs", []):
             if job.get("quantified_impact"):
-                parts.append(f"曾在{job.get('company', '')}担任{job.get('role', '')}，{job.get('quantified_impact', '')}。")
+                details = [job.get(k) for k in ("company", "role", "quantified_impact")]
+                parts.append(" · ".join(str(x).strip() for x in details if x))
                 break
-
-        # (b) 已有能力与岗位需求的对应关系
-        skills = profile.get("skills", [])
-        familiar = [s["name"] for s in skills if s.get("level") in ["熟悉", "熟练"]]
-        if familiar:
-            parts.append(f"熟练掌握{'、'.join(familiar[:5])}，能够满足岗位对核心技能的要求。")
-
-        # (c) 坦诚的待提升方向
-        gaps = matching_result.get("gaps", [])
-        must_learn = [g for g in gaps if g.get("importance") == "必须补"]
-        if must_learn:
-            skill_names = [g["ability"] for g in must_learn[:2]]
-            parts.append(f"目前正在系统学习{'和'.join(skill_names)}，预计{gaps[0].get('estimated_time', '1-2周')}内达到独立工作水平。")
-        else:
-            # 即使没有必须补的，也展示一个成长方向
-            parts.append("持续关注行业前沿技术，正在深入学习数据驱动决策方法论，力求将分析能力与业务理解深度结合。")
-
-        return " ".join(parts)
+        for level in ("精通", "熟练", "熟悉"):
+            names = [s["name"] for s in profile.get("skills", [])
+                     if s.get("level") == level and s.get("name")]
+            if names:
+                parts.append(f"{level}：" + "、".join(names[:5]))
+        return "。".join(part.rstrip("。") for part in parts)
 
     def _write_skills(self, profile: Dict) -> List[Dict]:
         """写技能清单"""
@@ -150,7 +122,7 @@ class ResumeWriter:
             # 问题-方案
             if job.get("problems_faced") and job.get("solutions"):
                 bullets.append(self._polish_bullet(
-                    f"面对{job['problems_faced']}的问题，采用{job['solutions']}解决",
+                    f"问题：{job['problems_faced']}；方案：{job['solutions']}",
                     job
                 ))
 
@@ -244,13 +216,5 @@ class ResumeWriter:
         return default_order
 
     def _polish_bullet(self, text: str, source: Dict) -> str:
-        """润色 bullet point：专业化表达，结果导向"""
-        # 添加动词前缀
-        if not any(text.startswith(v) for v in ["负责", "独立", "主导", "协助", "参与", "设计", "搭建"]):
-            text = f"负责{text}"
-
-        # 确保有结果导向
-        if not any(w in text for w in ["提升", "增长", "降低", "减少", "增加", "优化", "改善", "缩短", "完成"]):
-            text += "，形成可复用成果"
-
-        return text
+        """不改变贡献角色，不补无来源的结果。"""
+        return text.strip()
