@@ -77,7 +77,8 @@ class ResumeWriter:
                 break
         for level in ("精通", "熟练", "熟悉"):
             names = [s["name"] for s in profile.get("skills", [])
-                     if s.get("level") == level and s.get("name")]
+                     if s.get("level") == level and s.get("name")
+                     and isinstance(s.get("evidence"), str) and s["evidence"].strip()]
             if names:
                 parts.append(f"{level}：" + "、".join(names[:5]))
         return "。".join(part.rstrip("。") for part in parts)

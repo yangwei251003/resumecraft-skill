@@ -49,3 +49,7 @@ python src/index.py --mode batch --profile examples/sample_profile.json --jd exa
 ## 更新与计划
 
 2026-10-26：公开归档、补充最简排版入口和虚构示例；Python命令的 `--output` 现在传递到格式化器。后续应补充真实文档渲染页数验收、未实现的可追溯检查和宿主会话测试，不把规则结果包装成已核实的职业建议。
+
+## 使用与边界 · 证据核对
+
+`python scripts/review_evidence.py examples/sample_profile.json ../review.html`。本地打开新文件，逐条核对、撤回或下载采纳文本。输出含原始依据，真实档案请放在私有位置。人工确认不等于独立查证。自动自评也跳过无依据技能。
